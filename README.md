@@ -53,7 +53,7 @@ flowchart TD
         NanoMCU["Arduino Nano Microcontroller"]
         RF_TX["433MHz RF Transmitter"]
       
-        SW & MQ3 & Impact --> NanoMCU --> RF_TX
+        SW + MQ3 + Impact --> NanoMCU --> RF_TX
     end
 
     subgraph UnitB ["Unit 2: Bike Chassis Master Controller (ESP32)"]
@@ -70,9 +70,6 @@ flowchart TD
 ```
 
 ### Component Deep-Dive & Execution Flow
-1. **Deterministic Data Pipeline**: Ingestion and validation pipelines execute with strict schema validation, cryptographic assertions, and decoupled asynchronous job queues.
-2. **State Transition Integrity**: Every critical business state change is governed by an immutable finite state machine pattern with atomic database transactions.
-3. **Resilience & Fault Tolerance**: Failover mechanisms, circuit breakers, and bounded retry intervals ensure zero operational disruption during network anomalies.
 
 ---
 
