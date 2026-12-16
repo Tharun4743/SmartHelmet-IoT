@@ -1,98 +1,88 @@
-# Smart Helmet IoT — SIH Top 50 Dual-Unit Motorcycle Accident Prevention System
+# SmartHelmet-IoT — Dual-Unit Motorcycle Safety & Ignition Interlock System
 
-[![Hardware](https://img.shields.io/badge/Hardware-ESP32_%2B_Arduino_Nano-orange?style=flat-square&logo=arduino)](https://www.arduino.cc/)
-[![Sensors](https://img.shields.io/badge/Sensors-MQ--3_Alcohol_%7C_SW--420-blue?style=flat-square)](https://www.adafruit.com/)
-[![RF Link](https://img.shields.io/badge/RF_Telemetry-433MHz_FSK-green?style=flat-square)](https://www.sparkfun.com/)
-[![Cellular & GPS](https://img.shields.io/badge/Alerts-SIM800L_GSM_%2B_Neo--6M_GPS-red?style=flat-square)](https://www.u-blox.com/)
-[![SIH Ranking](https://img.shields.io/badge/Award-SIH_Top_50_Finalist-gold?style=flat-square)](https://sih.gov.in/)
+[![Arduino C++](https://img.shields.io/badge/Firmware-Arduino_C%2B%2B-00979D?style=flat-square&logo=arduino&logoColor=white)](https://www.arduino.cc/)
+[![RF 433MHz](https://img.shields.io/badge/RF_Telemetry-433MHz_RH__ASK_(2000bps)-10B981?style=flat-square)](https://www.airspayce.com/mikem/arduino/RadioHead/)
+[![I2C LCD](https://img.shields.io/badge/Display-16x2_I2C_LCD_(0x27)-3B82F6?style=flat-square)](https://www.arduino.cc/)
+[![SIH Top 50](https://img.shields.io/badge/Recognition-SIH_Top_50-F59E0B?style=flat-square)](https://sih.gov.in/)
+[![License](https://img.shields.io/badge/License-Proprietary-DC2626?style=flat-square)](./LICENSE.md)
 
-**Smart Helmet IoT** is an award-winning, SIH Top 50 dual-unit embedded hardware safety architecture designed to dramatically reduce two-wheeler traffic fatalities. Featuring a dual-microcontroller topology (Helmet Sensor Node and Motorcycle Ignition Controller) communicating over 433MHz RF telemetry, the system strictly enforces helmet wearing, continuously monitors rider sobriety via MQ-3 alcohol sensing, and triggers automated GPS/GSM distress telemetry upon impact detection.
-
----
-
-## Problem Statement & Context
-
-Motorcycle accidents account for nearly 44% of global road traffic deaths (WHO Global Status Report):
-
-- **Non-Compliance with Helmet Laws**: Riders frequently evade helmet wearing, leading to traumatic head injuries in minor collisions.
-- **Drunk Driving Impunity**: Conventional roadside breathalyzers are reactive; vehicles remain fully operational even when the rider is intoxicated.
-- **Golden Hour Emergency Response Failure**: In remote or night-time highway crashes, injured riders remain stranded without medical assistance due to delayed discovery, missing the critical 60-minute 'Golden Hour'.
+**SmartHelmet-IoT** is an SIH Top 50 dual-unit embedded safety architecture (`Transmitter` headgear node and `Receiver` vehicle node) that enforces helmet compliance, monitors alcohol and rider drowsiness in real time, and controls motorcycle ignition over a fail-safe 433MHz RF link.
 
 ---
 
-## Existing Solutions & Critical Gaps
+## Visual Preview
 
-| Existing System                       | Mechanism                                                                                | Key Limitation                                                                                                              |
-| :------------------------------------ | :--------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **Standard Motorcycle Helmets** | Passive polycarbonate/EPS shell                                                          | Zero active electronic sensing, cannot prevent vehicle start, no telemetry.                                                 |
-| **Single-Unit Smart Helmets**   | Everything housed in helmet                                                              | Heavy helmet weight causes neck fatigue; vulnerable to cable breakage connecting to bike; crashes shatter cellular antenna. |
-| **Dual-Unit Smart Helmet IoT**  | **Split Architecture**: Sensor node on helmet, Interlock & GSM/GPS on bike chassis | **Zero neck strain, tamper-resistant ignition interlock, fault-tolerant cellular alert delivery**                     |
-
----
-
-## Proposed Solution & Architectural Innovation
-
-Smart Helmet IoT deploys a **Distributed Master-Slave Hardware Architecture**:
-
-- **Dual-Unit Topology**:
-  1. *Unit A (Helmet Sensor Node - Arduino Nano)*: Analyzes limit switch contact (head detection), MQ-3 analog sensor (breath alcohol threshold), and SW-420 impact sensor.
-  2. *Unit B (Motorcycle Chassis Controller - ESP32)*: Receives cryptographically keyed RF signals, manages the ignition relay cut-off circuit, and interfaces with the SIM800L GSM and U-Blox Neo-6M GPS modules.
-- **Fail-Safe Ignition Interlock**: The motorcycle starter motor circuit remains open (disabled) until valid 'Helmet Worn' AND 'Zero Alcohol' pulses are verified every 2000ms.
-- **Autonomous Emergency Dispatch**: Upon severe G-force impact detection, a 30-second cancellation buzzer sounds. If not aborted by the conscious rider, the system transmits an emergency SMS containing Google Maps GPS coordinates and timestamp to registered family contacts and emergency responders.
-
----
-
-## Technical Approach & System Architecture
+### Dual-Unit Hardware & RF Telemetry Architecture
 
 ```mermaid
-flowchart TD
-    subgraph UnitA ["Unit 1: Helmet Headgear Node (Arduino Nano)"]
-        SW["Head Presence Limit Switch"]
-        MQ3["MQ-3 Alcohol Gas Sensor"]
-        Impact["SW-420 Piezo Vibration Sensor"]
-        NanoMCU["Arduino Nano Microcontroller"]
-        RF_TX["433MHz RF Transmitter"]
-      
-        SW + MQ3 + Impact --> NanoMCU --> RF_TX
+flowchart LR
+    subgraph Helmet["Unit 1: Helmet Transmitter Node (Transmitter)"]
+        direction TB
+        Wear["Helmet Wear Sensor (Pin A1)"]
+        Alc["Alcohol Sensor (Pin A0)"]
+        Sleep["Drowsiness / Sleep Sensor (Pin A2)"]
+        TxLogic["Arduino Firmware\n5-Event / 10s Rolling Drowsiness Window\n100ms Telemetry Loop"]
+        TxBuz["Helmet Buzzer (Pin 7)"]
+        RFTx["433MHz RF Transmitter\nRH_ASK 2000bps (TX Pin 12)"]
+
+        Wear --> TxLogic
+        Alc --> TxLogic
+        Sleep --> TxLogic
+        TxLogic --> TxBuz
+        TxLogic --> RFTx
     end
 
-    subgraph UnitB ["Unit 2: Bike Chassis Master Controller (ESP32)"]
-        RF_RX["433MHz RF Receiver"] --> ESP32["ESP32 Dual-Core MCU"]
-        ESP32 --> Relay["Engine Ignition Cut-off Relay"]
-        ESP32 --> GPS["Neo-6M GPS Module"]
-        ESP32 --> GSM["SIM800L GSM / GPRS Module"]
-        ESP32 --> Buzzer["30-Second Warning Buzzer"]
-    end
+    RFTx -.->|"CSV Frame: helmet,alcohol,sleep (100ms)"| RFRx
 
-    RF_TX -.->|"Wireless 433MHz Telemetry"| RF_RX
-    Relay --> Engine["Motorcycle Ignition Circuit"]
-    GSM -.->|"Emergency SMS & Coordinates"| Tower["Cellular Base Station"] --> Phone["Emergency Contacts & Hospital"]
+    subgraph Bike["Unit 2: Vehicle Receiver & Interlock Node (Receiver)"]
+        direction TB
+        RFRx["433MHz RF Receiver\nRH_ASK 2000bps (RX Pin 11)"]
+        RxLogic["Receiver Controller\nInterlock & 5000ms Timeout Failsafe"]
+        Relay["Ignition Relay (Pin 4)\nON iff Helmet=1 & Alcohol=0"]
+        RxBuz["Alert Buzzer (Pin 5)\nSleep / Alcohol / Offline"]
+        LCD["16x2 I2C LCD (0x27)\n3-Page Rotating Status"]
+
+        RFRx --> RxLogic
+        RxLogic --> Relay
+        RxLogic --> RxBuz
+        RxLogic --> LCD
+    end
 ```
 
-### Component Deep-Dive & Execution Flow
+> **Additional Project Documentation:** Full technical documentation and hardware project report are available in [REPORT.pdf](./REPORT.pdf) and [docs/rfc/RFC_06_RF_PROTOCOL.md](./docs/rfc/RFC_06_RF_PROTOCOL.md).
 
 ---
 
-## Quantifiable Impact & Measurable Benefits
+## Key Features
 
-- **100% Ignition Prevention for Intoxicated Riders**: Rejects vehicle start when breath alcohol concentration exceeds 0.05 mg/L.
-- **SIH Top 50 National Recognition**: Ranked in the Top 50 engineering projects nationally at Smart India Hackathon.
-- **Emergency Dispatch Within 45 Seconds**: Delivers accurate GPS pinpoint coordinates to first responders within 45 seconds of impact detection.
-- **Ultra-Low Battery Draw**: Helmet unit consumes <18mA during normal operation, allowing 30+ days of battery life on a compact Li-Po cell.
-
----
-
-## Feasibility, Operational Viability & Scalability
-
-- **Bill of Materials (BOM) Cost**: Engineered with widely accessible, cost-effective components (<$25 total production cost), making mass adoption commercially viable.
-- **Vibration & Weather Resistance**: Encased in IP65 weather-sealed enclosures with silicon dampeners to withstand harsh road vibrations and heavy rainfall.
-- **Regulatory Compliance**: Designed to align with Indian Motor Vehicles Act compliance mandates and AIS automotive safety standards.
+- **Dual-Unit 433MHz Wireless RF Architecture**: Decouples headgear sensing (`Transmitter`) from vehicle chassis actuation (`Receiver`) using the RadioHead `RH_ASK` driver at `2000 bps` with `100 ms` packet transmission intervals.
+- **Strict Ignition Interlock Control**: Parses real-time `helmetStatus,alcoholLevel,sleepStatus` payloads on the receiver unit and energizes the ignition relay (`Pin 4`) only when `helmetStatus == 1` and `alcoholLevel == 0`.
+- **Sliding-Window Drowsiness Detection**: Tracks active-LOW sleep trigger timestamps in a 5-slot circular buffer (`drowsinessThreshold = 5`) over a `10,000 ms` window with a `5,000 ms` inactivity reset, sounding both helmet (`Pin 7`) and bike (`Pin 5`) buzzers on fatigue alerts.
+- **Fail-Safe RF Link Timeout Protection**: Automatically cuts off the ignition relay (`LOW`), triggers the warning buzzer, and displays `"No Data Received / System Offline"` if no valid RF packet arrives within `5,000 ms`.
+- **Multi-Page I2C LCD Diagnostics**: Cycles every `3,000 ms` across live telemetry screens on a `16x2` I2C LCD (`0x27`) showing Helmet Wear, Alcohol Detection, Drowsiness State, and Motor Status (`Running` / `Stopped`), alongside Serial diagnostics (`9600` / `115200` baud).
+- **Protocol Specification & Report Included**: Includes the frame specification in [docs/rfc/RFC_06_RF_PROTOCOL.md](./docs/rfc/RFC_06_RF_PROTOCOL.md) (`SYNC_0xAA`, `SYNC_0x55`, `CRC-16-CCITT`) and the full project report in [REPORT.pdf](./REPORT.pdf).
 
 ---
 
+## Tech Stack
+
+| Layer | Technology / Component | Purpose in Repository |
+| :--- | :--- | :--- |
+| **Firmware Language** | Arduino C / C++ | Embedded sketches in [Transmitter](./Transmitter) and [Receiver](./Receiver) |
+| **RF Wireless Link** | RadioHead `RH_ASK` + `SPI` (`433 MHz`, `2000 bps`) | Helmet-to-bike telemetry over RX `Pin 11` / TX `Pin 12` |
+| **Helmet Sensors & Actuators** | Analog/Digital Pins `A0` (Alcohol), `A1` (Wear), `A2` (Sleep), `Pin 7` (Buzzer) | Real-time rider compliance, sobriety, and drowsiness sensing |
+| **Vehicle Control & Display** | `Wire` + `LiquidCrystal_I2C` (`0x27`, `16x2`), Relay `Pin 4`, Buzzer `Pin 5` | Ignition relay interlock, audible hazard alerts, and rotating LCD telemetry |
+| **Protocol & Documentation** | Markdown RFC & PDF Report | [RFC-06 Frame Spec](./docs/rfc/RFC_06_RF_PROTOCOL.md) and [Project Report](./REPORT.pdf) |
+
 ---
 
-## Author & Engineering Credentials
+## License
+
+This project is governed by a **Proprietary and Strictly Restricted Software License** — **All Rights Reserved**. See [LICENSE.md](./LICENSE.md) for complete terms and authorization requirements.
+
+---
+
+## Author & Links
 
 <table border="0" itemscope itemtype="https://schema.org/Person">
   <tr>
@@ -102,20 +92,16 @@ flowchart TD
     <td>
       <h3 itemprop="name">Tharunkumar K</h3>
       <p>
-        <b itemprop="jobTitle">Full Stack Developer & AI Systems Engineer</b> | <b>V.S.B. Engineering College (VSBEC)</b><br/>
+        <b itemprop="jobTitle">Full-Stack Systems Engineer &amp; AI/ML Developer</b> | <b>V.S.B. Engineering College (VSBEC)</b><br/>
         🎓 <b>B.Tech in Information Technology</b> — <b>V.S.B. Engineering College, Karur</b> (Batch 2024–2028)<br/>
-        🏆 <b>2× Hackathon Winner</b> | 🥇 <b>CODE THUGS 2K26</b> | 🥉 <b>Neural Minds</b><br/>
-        🇮🇳 <b>India Innovates 2026 & Odoo × NMIT 2026 Finalist</b> | 🚀 <b>SIH 2025 & 2026 Top 50</b><br/>
-        🌟 Recognized for <b>Best GitHub Profile & Top Developer</b> @ <b>V.S.B. ENGINEERING COLLEGE</b>
+        💼 <b>Full-Stack Engineering Intern</b> — <b>Neura Global</b> (Certificate ID: <code>NG/SIP/2026/015</code>) · <b>Software Intern</b> — <b>Infosys Springboard</b><br/>
+        🏆 <b>1st Place Winner</b> — <b>Code Thugs 2K26</b> | 🥉 <b>3rd Prize</b> — <b>Neural Minds AI/ML Hackathon</b><br/>
+        🇮🇳 <b>National Finalist</b> — <b>Odoo × NMIT 2026 &amp; India Innovates 2026</b> | 🚀 <b>SIH 2025 &amp; 2026 Top 50 Nominee</b>
       </p>
       <p>
-        🚀 <b>Top Flagship Engineering Projects:</b><br/>
-        • 🏛️ <b>TaskManager (VSBEC IT Vault)</b> — Institutional Task Governance & LeetCode/GitHub Sync &nbsp;<a href="https://github.com/Tharun4743/Taskmanager"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://it-taskmanager.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
-        • 🧠 <b>AURA</b> — Air-Gapped Local Multimodal RAG Engine & Offline AI Assistant &nbsp;<a href="https://github.com/Tharun4743/AURA"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a><br/>
-        • 🪖 <b>Smart Helmet IoT</b> — SIH Top 50 Dual-Unit Motorcycle Accident Prevention System &nbsp;<a href="https://github.com/Tharun4743/AGILE-INNOVATORS-smart-helmet-"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a><br/>
-        • ⚡ <b>GOAT-CE</b> — Isolated Distributed Multi-Language Code Execution Sandbox &nbsp;<a href="https://github.com/Tharun4743/GOAT-CE"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>
-      </p>
-      <p>
+        🚀 <b>Flagship Engineering Systems:</b><br/>
+        • ⚡ <b>GOAT Code Editor (GOAT-CE)</b> — Real-Time Collaborative Web IDE, WebRTC Voice Mesh &amp; AI &nbsp;<a href="https://github.com/Tharun4743/GOAT-CE"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://goatcode-editor.onrender.com"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
+        • 🏛️ <b>VSBEC IT Vault (TaskManager)</b> — Institutional Task Governance, Coding Sandbox &amp; LeetCode/GitHub Sync &nbsp;<a href="https://github.com/Tharun4743/taskmanager"><img src="https://img.shields.io/badge/Code-181717?style=flat-square&logo=github&logoColor=white" alt="Code" /></a>&nbsp;<a href="https://taskmanagervsbec.vercel.app/"><img src="https://img.shields.io/badge/Live_Demo-10B981?style=flat-square&logo=vercel&logoColor=white" alt="Live Demo" /></a><br/>
         <a href="https://tharunkumark4743.netlify.app/"><img src="https://img.shields.io/badge/Portfolio-0284c7?style=flat-square&logo=googlechrome&logoColor=white" alt="Portfolio" /></a>&nbsp;
         <a href="https://github.com/Tharun4743"><img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" alt="GitHub" /></a>&nbsp;
         <a href="https://www.linkedin.com/in/tharunkumark4743"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="LinkedIn" /></a>&nbsp;
@@ -125,3 +111,12 @@ flowchart TD
     </td>
   </tr>
 </table>
+
+<!--
+  SEO & Recruiter Metadata:
+  Project: SmartHelmet-IoT — Dual-Unit Motorcycle Safety & Ignition Interlock System
+  Category: Embedded Systems, IoT, Automotive Safety, Smart India Hackathon (SIH Top 50)
+  Technologies: Arduino C++, RadioHead RH_ASK 433MHz RF, LiquidCrystal_I2C, Ignition Relay Interlock, Drowsiness Detection, Alcohol Sensing
+  Author: Tharunkumar K | B.Tech IT, V.S.B. Engineering College (VSBEC), Karur | Full-Stack Systems Engineer & AI/ML Developer
+  Keywords: Smart Helmet IoT, SIH Top 50, Embedded C++, 433MHz RF Telemetry, Ignition Interlock, Drowsiness Detection, Motorcycle Safety System
+-->
